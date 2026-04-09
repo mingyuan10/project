@@ -1,0 +1,87 @@
+# 组件选择配置
+use:
+  database: sqlite  # postgres, sqlite, [postgres, sqlite]
+  cache: local      # redis, local, [redis, local]
+
+server:
+  port: 8080
+  host: 0.0.0.0
+  read_timeout: 30
+  write_timeout: 30
+  idle_timeout: 300
+  max_header_bytes: 1048576
+
+postgres:
+  host: localhost
+  port: 5432
+  user: postgres
+  password: password
+  name: mydb_dev
+  sslmode: disable
+  max_open_conns: 10
+  max_idle_conns: 5
+  conn_max_lifetime: 3600
+  conn_max_idle_time: 1800
+
+sqlite:
+  path: ./data/app_dev.db
+  max_open_conns: 5
+  max_idle_conns: 2
+  conn_max_lifetime: 3600
+  conn_max_idle_time: 1800
+
+redis:
+  host: localhost
+  port: 6379
+  password: ""
+  db: 0
+  pool_size: 5
+  min_idle_conns: 2
+  dial_timeout: 5
+  read_timeout: 3
+  write_timeout: 3
+  pool_timeout: 4
+
+local_cache:
+  shards: 512
+  life_window: 300
+  clean_window: 30
+  max_entries_in_window: 500
+  max_entry_size: 256
+  hard_max_cache_size: 256
+  verbose: true
+
+log:
+  dir: ./logs                    # 日志根目录
+  global_format: console         # 全局默认格式
+  # 将所有日志配置放入数组
+  configs:
+    - level_name: info           # 数组元素 1
+      filename: info.log
+      format: console
+      rotation_hours: 24         # 24小时轮转
+      max_age: 720               # 30天 = 720小时
+
+    - level_name: error          # 数组元素 2
+      filename: error.log
+      format: console
+      rotation_hours: 24
+      max_age: 120               # 5天 = 120小时
+
+    - level_name: panic          # 数组元素 3
+      filename: panic.log
+      format: console
+      rotation_hours: 24
+      max_age: 120
+
+    - level_name: init           # 数组元素 4
+      filename: init.log
+      format: console
+      rotation_hours: 0          # 0 表示不轮转
+      max_age: 0                 # 0 表示不删除
+
+metrics:
+  enabled: false
+  path: /metrics
+  namespace: project
+  subsystem: ""
