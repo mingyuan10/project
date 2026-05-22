@@ -2,21 +2,19 @@ package router
 
 import (
 	"github.com/gofiber/fiber/v3"
-	"gorm.io/gorm"
 
-	"project/internal/handler"
+	"project/internal/controller"
 	"project/internal/middleware"
+	"project/internal/service"
 )
 
-// registerUserRoutes 注册用户相关路由
-func registerUserRoutes(v1 fiber.Router, pgDB *gorm.DB) {
-	h := handler.NewUserHandler(pgDB)
+func registerUserRoutes(v1 fiber.Router, userService *service.UserService) {
+	h := controller.NewUserController(userService)
 
-	// 需要认证的路由
 	users := v1.Group("/users", middleware.AuthMiddleware())
-	users.Get("/", h.HandleListUsers)
-	users.Get("/:id", h.HandleGetUser)
-	users.Post("/", h.HandleCreateUser)
-	users.Put("/:id", h.HandleUpdateUser)
-	users.Delete("/:id", h.HandleDeleteUser)
+	users.Get("/", h.List)
+	users.Get("/:id", h.Get)
+	users.Post("/", h.Create)
+	users.Put("/:id", h.Update)
+	users.Delete("/:id", h.Delete)
 }

@@ -4,13 +4,21 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/allegro/bigcache/v3"
+	"github.com/redis/go-redis/v9"
+
+	"project/internal/cache"
 	"project/internal/config"
-	"project/internal/router"
-	"project/pkg/cache"
 )
 
-// initCache 初始化缓存
-func initCache(cfg *config.Config, res *router.Resources) error {
+type CacheDependencies struct {
+	Redis      *redis.Client
+	LocalCache *bigcache.BigCache
+}
+
+func initCache(cfg *config.Config) (*CacheDependencies, error) {
+	deps := &CacheDependencies{}
+
 	if cfg.Use.IsRedisEnabled() {
 		log.Println("Initializing Redis...")
 
@@ -24,13 +32,12 @@ func initCache(cfg *config.Config, res *router.Resources) error {
 			WriteTimeout: cfg.Redis.WriteTimeout,
 			PoolSize:     cfg.Redis.PoolSize,
 		}
-		err := cache.InitRedis(redisCfg)
+		client, err := cache.InitRedis(redisCfg)
 		if err != nil {
-			return fmt.Errorf("Warning: Redis init failed: %v", err)
-		} else {
-			res.Redis = cache.GetRedis()
-			log.Println("Redis initialized")
+			return nil, fmt.Errorf("Warning: Redis init failed: %v", err)
 		}
+		deps.Redis = client
+		log.Println("Redis initialized")
 	}
 
 	if cfg.Use.IsLocalCacheEnabled() {
@@ -44,43 +51,22 @@ func initCache(cfg *config.Config, res *router.Resources) error {
 			MaxEntrySize:       cfg.LocalCache.MaxEntrySize,
 			Shards:             cfg.LocalCache.Shards,
 		}
-		err := cache.InitLocalCache(localCacheCfg)
+		lc, err := cache.InitLocalCache(localCacheCfg)
 		if err != nil {
-			return fmt.Errorf("Warning: Local cache init failed: %v", err)
-		} else {
-			res.LocalCache = cache.GetLocalCache()
-			log.Println("Local cache initialized")
+			return nil, fmt.Errorf("Warning: Local cache init failed: %v", err)
 		}
+		deps.LocalCache = lc
+		log.Println("Local cache initialized")
 	}
 
-	return nil
+	return deps, nil
 }
 
-// closeCache 关闭缓存连接
-func closeCache(cfg *config.Config) {
-	if cfg.Use.IsRedisEnabled() {
-		cache.CloseRedis()
+func closeCache(deps *CacheDependencies) {
+	if deps.Redis != nil {
+		deps.Redis.Close()
 	}
-	if cfg.Use.IsLocalCacheEnabled() {
-		cache.CloseLocalCache()
-	}
-}
-
-// healthCheckCache 检查缓存健康状态
-func healthCheckCache(cfg *config.Config, status map[string]string) {
-	if cfg.Use.IsRedisEnabled() {
-		if err := cache.HealthCheckRedis(); err != nil {
-			status["redis"] = "disconnected: " + err.Error()
-		} else {
-			status["redis"] = "connected"
-		}
-	}
-
-	if cfg.Use.IsLocalCacheEnabled() {
-		if err := cache.HealthCheckLocalCache(); err != nil {
-			status["local_cache"] = "disconnected: " + err.Error()
-		} else {
-			status["local_cache"] = "connected"
-		}
+	if deps.LocalCache != nil {
+		deps.LocalCache.Close()
 	}
 }

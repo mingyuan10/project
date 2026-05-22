@@ -1,30 +1,27 @@
-package handler
+package controller
 
 import (
 	"strconv"
 
 	"github.com/gofiber/fiber/v3"
-	"gorm.io/gorm"
 
+	"project/internal/dto"
 	"project/internal/model"
+	"project/internal/response"
 	"project/internal/service"
-	"project/pkg/response"
 )
 
-// UserHandler 用户处理器
-type UserHandler struct {
-	userService service.UserService
+type UserController struct {
+	userService *service.UserService
 }
 
-// NewUserHandler 创建用户处理器
-func NewUserHandler(db *gorm.DB) *UserHandler {
-	return &UserHandler{
-		userService: service.NewUserService(db),
+func NewUserController(userService *service.UserService) *UserController {
+	return &UserController{
+		userService: userService,
 	}
 }
 
-// HandleGetUser 处理获取用户请求
-func (h *UserHandler) HandleGetUser(c fiber.Ctx) error {
+func (h *UserController) Get(c fiber.Ctx) error {
 	ctx := c.Context()
 
 	idStr := c.Params("id")
@@ -41,16 +38,10 @@ func (h *UserHandler) HandleGetUser(c fiber.Ctx) error {
 	return response.Success(c, user)
 }
 
-// HandleCreateUser 处理创建用户请求
-func (h *UserHandler) HandleCreateUser(c fiber.Ctx) error {
+func (h *UserController) Create(c fiber.Ctx) error {
 	ctx := c.Context()
 
-	type CreateUserRequest struct {
-		Name  string `json:"name"`
-		Email string `json:"email"`
-	}
-
-	var req CreateUserRequest
+	var req dto.CreateUserReq
 	if err := c.Bind().Body(&req); err != nil {
 		return response.BadRequest(c, "Invalid request body")
 	}
@@ -67,8 +58,7 @@ func (h *UserHandler) HandleCreateUser(c fiber.Ctx) error {
 	return response.SuccessWithMsg(c, user, "User created successfully")
 }
 
-// HandleListUsers 处理获取用户列表请求
-func (h *UserHandler) HandleListUsers(c fiber.Ctx) error {
+func (h *UserController) List(c fiber.Ctx) error {
 	ctx := c.Context()
 
 	offset, _ := strconv.Atoi(c.Query("offset", "0"))
@@ -82,8 +72,7 @@ func (h *UserHandler) HandleListUsers(c fiber.Ctx) error {
 	return response.Success(c, users)
 }
 
-// HandleUpdateUser 处理更新用户请求
-func (h *UserHandler) HandleUpdateUser(c fiber.Ctx) error {
+func (h *UserController) Update(c fiber.Ctx) error {
 	ctx := c.Context()
 
 	idStr := c.Params("id")
@@ -92,12 +81,7 @@ func (h *UserHandler) HandleUpdateUser(c fiber.Ctx) error {
 		return response.BadRequest(c, "Invalid user ID")
 	}
 
-	type UpdateUserRequest struct {
-		Name  string `json:"name"`
-		Email string `json:"email"`
-	}
-
-	var req UpdateUserRequest
+	var req dto.UpdateUserReq
 	if err := c.Bind().Body(&req); err != nil {
 		return response.BadRequest(c, "Invalid request body")
 	}
@@ -115,8 +99,7 @@ func (h *UserHandler) HandleUpdateUser(c fiber.Ctx) error {
 	return response.SuccessWithMsg(c, user, "User updated successfully")
 }
 
-// HandleDeleteUser 处理删除用户请求
-func (h *UserHandler) HandleDeleteUser(c fiber.Ctx) error {
+func (h *UserController) Delete(c fiber.Ctx) error {
 	ctx := c.Context()
 
 	idStr := c.Params("id")

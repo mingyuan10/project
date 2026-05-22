@@ -7,8 +7,7 @@ import (
 	"project/internal/middleware"
 )
 
-// registerMetricsRoutes 注册 Prometheus 指标路由
-func RegisterMetricsRoutes(app *fiber.App, cfg *config.Config) {
+func registerMetricsRoutes(app *fiber.App, cfg *config.Config) {
 	metrics := app.Group(cfg.Metrics.Path)
 	metrics.Get("", middleware.PrometheusHandler())
 }

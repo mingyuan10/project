@@ -2,21 +2,21 @@ package bootstrap
 
 import (
 	"fmt"
-	"project/internal/config"
-	"project/pkg/zap"
 	"time"
+
+	"project/internal/config"
+	"project/internal/logger"
 )
 
 func initLog(cfg *config.LogConfig) error {
-
-	logcfg := zap.LogConfig{
+	logcfg := logger.LogConfig{
 		Dir:          cfg.Dir,
 		GlobalFormat: cfg.GlobalFormat,
-		Configs:      make([]zap.LoggerConfig, 0, len(cfg.Configs)),
+		Configs:      make([]logger.LoggerConfig, 0, len(cfg.Configs)),
 	}
 
 	for _, c := range cfg.Configs {
-		logcfg.Configs = append(logcfg.Configs, zap.LoggerConfig{
+		logcfg.Configs = append(logcfg.Configs, logger.LoggerConfig{
 			FileName:     c.Filename,
 			Format:       c.Format,
 			Layout:       time.DateTime,
@@ -25,7 +25,8 @@ func initLog(cfg *config.LogConfig) error {
 			RotationTime: c.RotationHours,
 		})
 	}
-	err := zap.InitLog(logcfg)
+
+	err := logger.InitLog(logcfg)
 	if err != nil {
 		return fmt.Errorf("init logger error: %w", err)
 	}
@@ -33,4 +34,6 @@ func initLog(cfg *config.LogConfig) error {
 	return nil
 }
 
-func syncLog() { zap.Sync() }
+func syncLog() {
+	logger.Sync()
+}

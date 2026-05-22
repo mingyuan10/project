@@ -1,4 +1,4 @@
-package zap
+package logger
 
 import (
 	"context"
@@ -24,11 +24,8 @@ var (
 )
 
 func InitLog(logcfg LogConfig) error {
-
-	// 1、初始化日志core
 	coreList := make([]zapcore.Core, 0, 4)
 	for _, levelCfg := range logcfg.Configs {
-
 		var zapcoreLevel zapcore.Level
 		switch levelCfg.LevelName {
 		case "init":
@@ -51,7 +48,6 @@ func InitLog(logcfg LogConfig) error {
 	core := zapcore.NewTee(coreList...)
 	logger = zap.New(core)
 
-	// 2、获取项目根目录路径
 	wd, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("get_work_dir_err:%v", err)
@@ -105,16 +101,11 @@ func Init(ctx context.Context, args ...any) {
 	logger.Debug(BuildLogLine(ctx, args))
 }
 
-// BuildLogLine 将 Context 信息和业务参数直接拼接成一个完整的文本行
 func BuildLogLine(ctx context.Context, args ...any) string {
 	var sb strings.Builder
 
-	// 1. 预估容量：Caller(20) + Context(40) + args(每个约8)
-	// 适当调大初始容量减少扩容次数
 	sb.Grow(128 + len(args)*10)
 
-	// 2. 获取调用者的信息 (文件名和行号)
-	// skip=2: 0是Caller自己, 1是BuildLogLine, 2是调用BuildLogLine的包装函数(如Log.Info)
 	_, file, line, ok := runtime.Caller(2)
 	if ok {
 		sb.WriteByte('[')
@@ -132,7 +123,6 @@ func BuildLogLine(ctx context.Context, args ...any) string {
 		sb.WriteString("[unknown:0] ")
 	}
 
-	// 4. 写入 Context 信息 (TraceID, UserID)
 	if ctx != nil {
 		if tid, ok := ctx.Value(TraceIDKey).(string); ok && tid != "" {
 			sb.WriteString("trace_id:")
@@ -146,12 +136,8 @@ func BuildLogLine(ctx context.Context, args ...any) string {
 		}
 	}
 
-	// 5. 写入具体的业务消息 (整合 FastConcat 逻辑)
 	sb.WriteString("msg:")
 	for _, v := range args {
-		// 为了阅读方便，参数之间可以加个空格，如果不需要可以删掉
-		// sb.WriteByte(' ')
-
 		switch x := v.(type) {
 		case string:
 			sb.WriteString(x)
@@ -170,7 +156,6 @@ func BuildLogLine(ctx context.Context, args ...any) string {
 		case error:
 			sb.WriteString(x.Error())
 		default:
-			// 依然提供兜底，处理 map, struct 等
 			fmt.Fprint(&sb, x)
 		}
 	}

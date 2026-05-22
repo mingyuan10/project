@@ -4,10 +4,9 @@ import (
 	"log"
 
 	"project/internal/config"
-	"project/pkg/metrics"
+	"project/internal/metrics"
 )
 
-// initMetrics 初始化 Prometheus 指标
 func initMetrics(cfg *config.Config) {
 	if cfg.Metrics.Enabled {
 		log.Println("Initializing Prometheus metrics...")

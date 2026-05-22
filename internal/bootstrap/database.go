@@ -4,14 +4,23 @@ import (
 	"fmt"
 	"log"
 
+	"gorm.io/gorm"
+
 	"project/internal/config"
+	"project/internal/database"
 	"project/internal/model"
-	"project/internal/router"
-	"project/pkg/database"
+	"project/internal/repository"
+	"project/internal/service"
 )
 
-// initDatabase 初始化数据库
-func initDatabase(cfg *config.Config, res *router.Resources) error {
+type AppDependencies struct {
+	PgDB        *gorm.DB
+	SQLiteDB    *gorm.DB
+	UserService *service.UserService
+	ItemService *service.ItemService
+}
+
+func initDatabase(cfg *config.Config) (pgDB *gorm.DB, sqliteDB *gorm.DB, err error) {
 	if cfg.Use.IsPostgresEnabled() {
 		log.Println("Initializing PostgreSQL...")
 
@@ -27,13 +36,12 @@ func initDatabase(cfg *config.Config, res *router.Resources) error {
 			ConnMaxLifetime: cfg.Postgres.ConnMaxLifetime,
 			ConnMaxIdleTime: cfg.Postgres.ConnMaxIdleTime,
 		}
-		err := database.InitPgsql(pgCfg)
-		if err != nil {
-			return fmt.Errorf("Warning: PostgreSQL init failed: %v", err)
-		} else {
-			res.PgDB = database.GetDB()
-			log.Println("PostgreSQL initialized")
+		db, derr := database.InitPgsql(pgCfg)
+		if derr != nil {
+			return nil, nil, fmt.Errorf("Warning: PostgreSQL init failed: %v", derr)
 		}
+		pgDB = db
+		log.Println("PostgreSQL initialized")
 	}
 
 	if cfg.Use.IsSQLiteEnabled() {
@@ -47,66 +55,86 @@ func initDatabase(cfg *config.Config, res *router.Resources) error {
 			ConnMaxIdleTime: cfg.SQLite.ConnMaxIdleTime,
 		}
 
-		err := database.InitSQLite(sqliteCfg)
-		if err != nil {
-			log.Printf("Warning: SQLite init failed: %v", err)
+		db, derr := database.InitSQLite(sqliteCfg)
+		if derr != nil {
+			log.Printf("Warning: SQLite init failed: %v", derr)
 		} else {
-			res.SQLiteDB = database.GetSQLiteDB()
+			sqliteDB = db
 			log.Println("SQLite initialized")
 		}
 	}
 
-	return nil
+	return pgDB, sqliteDB, nil
 }
 
-// closeDatabase 关闭数据库连接
 func closeDatabase(cfg *config.Config) {
-	if cfg.Use.IsPostgresEnabled() {
-		database.Close()
-	}
-	if cfg.Use.IsSQLiteEnabled() {
-		database.CloseSQLite()
-	}
 }
 
-// Migrate 执行数据库迁移
+func getPrimaryDB(cfg *config.Config, pgDB, sqliteDB *gorm.DB) *gorm.DB {
+	if pgDB != nil {
+		return pgDB
+	}
+	return sqliteDB
+}
+
+func initAppServices(cfg *config.Config, deps *AppDependencies) {
+	db := getPrimaryDB(cfg, deps.PgDB, deps.SQLiteDB)
+	if db == nil {
+		return
+	}
+
+	userRepo := repository.NewUserRepository(db)
+	itemRepo := repository.NewItemRepository(db)
+
+	deps.UserService = service.NewUserService(userRepo)
+	deps.ItemService = service.NewItemService(itemRepo)
+}
+
 func Migrate(cfg *config.Config) {
 	if cfg.Use.IsPostgresEnabled() {
 		log.Println("Running PostgreSQL migrations...")
-		err := database.AutoMigrate(&model.User{}, &model.Item{})
+		pgCfg := database.PgConfig{
+			Host:     cfg.Postgres.Host,
+			Port:     cfg.Postgres.Port,
+			User:     cfg.Postgres.User,
+			Password: cfg.Postgres.Password,
+			DBName:   cfg.Postgres.DBName,
+			SSLMode:  cfg.Postgres.SSLMode,
+		}
+		db, err := database.InitPgsql(pgCfg)
 		if err != nil {
+			log.Printf("Warning: PostgreSQL migration failed: %v", err)
+			return
+		}
+		if err := db.AutoMigrate(&model.User{}, &model.Item{}); err != nil {
 			log.Printf("Warning: PostgreSQL migration failed: %v", err)
 		} else {
 			log.Println("PostgreSQL migrations completed")
+		}
+		sqlDB, _ := db.DB()
+		if sqlDB != nil {
+			sqlDB.Close()
 		}
 	}
 
 	if cfg.Use.IsSQLiteEnabled() {
 		log.Println("Running SQLite migrations...")
-		err := database.AutoMigrateSQLite(&model.User{}, &model.Item{})
+		sqliteCfg := database.SqliteCfg{
+			Path: cfg.SQLite.Path,
+		}
+		db, err := database.InitSQLite(sqliteCfg)
 		if err != nil {
+			log.Printf("Warning: SQLite migration failed: %v", err)
+			return
+		}
+		if err := db.AutoMigrate(&model.User{}, &model.Item{}); err != nil {
 			log.Printf("Warning: SQLite migration failed: %v", err)
 		} else {
 			log.Println("SQLite migrations completed")
 		}
-	}
-}
-
-// healthCheckDatabase 检查数据库健康状态
-func healthCheckDatabase(cfg *config.Config, status map[string]string) {
-	if cfg.Use.IsPostgresEnabled() {
-		if err := database.HealthCheck(); err != nil {
-			status["postgres"] = "disconnected: " + err.Error()
-		} else {
-			status["postgres"] = "connected"
-		}
-	}
-
-	if cfg.Use.IsSQLiteEnabled() {
-		if err := database.HealthCheckSQLite(); err != nil {
-			status["sqlite"] = "disconnected: " + err.Error()
-		} else {
-			status["sqlite"] = "connected"
+		sqlDB, _ := db.DB()
+		if sqlDB != nil {
+			sqlDB.Close()
 		}
 	}
 }

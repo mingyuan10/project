@@ -1,4 +1,4 @@
-package zap
+package logger
 
 import (
 	"errors"
@@ -12,33 +12,21 @@ import (
 	"go.uber.org/zap/zapcore"
 )
 
-// 日志实现未携带压缩功能
-
 type LogConfig struct {
-	Dir          string         `json:"dir"`           // 日志文件目录
-	GlobalFormat string         `json:"global_format"` // 全局日志格式
-	Configs      []LoggerConfig `json:"configs"`       // 日志配置数组
+	Dir          string         `json:"dir"`
+	GlobalFormat string         `json:"global_format"`
+	Configs      []LoggerConfig `json:"configs"`
 }
 
-// LoggerConfig 日志配置（合并Core和Encoder配置）
 type LoggerConfig struct {
-
-	// core config
-	LevelName    string `json:"level_name"`    // 日志级别
-	FileName     string `json:"file_name"`     // 日志软连接名称
-	MaxAge       int    `json:"max_age"`       // 日志文件最大保存时长 单位:小时
-	RotationTime int    `json:"rotation_time"` // 日志切割 时间间隔 单位:小时
-
-	// encoder config
-	Layout string `json:"layout"` // 时间格式 layout eg: "2006010215"
-	Format string `json:"format"` // json or console
+	LevelName    string `json:"level_name"`
+	FileName     string `json:"file_name"`
+	MaxAge       int    `json:"max_age"`
+	RotationTime int    `json:"rotation_time"`
+	Layout       string `json:"layout"`
+	Format       string `json:"format"`
 }
 
-// NewCore 初始化日志写入器
-// logPath: 日志文件路径
-// 逻辑规则：
-// 1. 如果 rotationTime <= 0，则设置为 100 年切割一次（相当于不切割）
-// 2. 如果 maxAge <= 0，则设置为 100 年过期（相当于永不删除）
 type zapLevelFunc func(lvl zapcore.Level) bool
 
 func NewCore(dir string, cfg *LoggerConfig, encoder zapcore.Encoder, zapCoreLevel zapcore.Level) (zapcore.Core, error) {
@@ -88,7 +76,6 @@ func NewCore(dir string, cfg *LoggerConfig, encoder zapcore.Encoder, zapCoreLeve
 }
 
 func NewEncoder(cfg *LoggerConfig, globalFormat string) zapcore.Encoder {
-
 	encoderConfig := zap.NewProductionEncoderConfig()
 	encoderConfig.EncodeTime = zapcore.TimeEncoderOfLayout(time.DateTime)
 	encoderConfig.LevelKey = ""
@@ -109,5 +96,4 @@ func NewEncoder(cfg *LoggerConfig, globalFormat string) zapcore.Encoder {
 	}
 
 	return encoder
-
 }
