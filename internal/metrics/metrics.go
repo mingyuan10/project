@@ -4,53 +4,79 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-var (
+type Config struct {
+	Namespace string
+	Subsystem string
+}
+
+type Metrics struct {
 	HTTPRequestsTotal      *prometheus.CounterVec
 	HTTPRequestDuration    *prometheus.HistogramVec
 	HTTPRequestsInFlight   prometheus.Gauge
 	registry               *prometheus.Registry
-)
+}
 
-func Init(namespace, subsystem string) {
-	registry = prometheus.NewRegistry()
-
-	prefix := namespace
-	if subsystem != "" {
-		prefix = prefix + "_" + subsystem
+func New(cfg Config) *Metrics {
+	m := &Metrics{
+		registry: prometheus.NewRegistry(),
 	}
 
-	HTTPRequestsTotal = prometheus.NewCounterVec(
+	prefix := metricPrefix(cfg.Namespace, cfg.Subsystem)
+
+	m.HTTPRequestsTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: prefix + "_http_requests_total",
+			Name: buildName(prefix, "http_requests_total"),
 			Help: "Total number of HTTP requests",
 		},
 		[]string{"method", "path", "status"},
 	)
 
-	HTTPRequestDuration = prometheus.NewHistogramVec(
+	m.HTTPRequestDuration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    prefix + "_http_request_duration_seconds",
+			Name:    buildName(prefix, "http_request_duration_seconds"),
 			Help:    "HTTP request duration in seconds",
 			Buckets: prometheus.DefBuckets,
 		},
 		[]string{"method", "path", "status"},
 	)
 
-	HTTPRequestsInFlight = prometheus.NewGauge(
+	m.HTTPRequestsInFlight = prometheus.NewGauge(
 		prometheus.GaugeOpts{
-			Name: prefix + "_http_requests_in_flight",
+			Name: buildName(prefix, "http_requests_in_flight"),
 			Help: "Current number of HTTP requests being processed",
 		},
 	)
 
-	registry.MustRegister(HTTPRequestsTotal)
-	registry.MustRegister(HTTPRequestDuration)
-	registry.MustRegister(HTTPRequestsInFlight)
+	m.registry.MustRegister(m.HTTPRequestsTotal)
+	m.registry.MustRegister(m.HTTPRequestDuration)
+	m.registry.MustRegister(m.HTTPRequestsInFlight)
 
-	registry.MustRegister(prometheus.NewGoCollector())
-	registry.MustRegister(prometheus.NewProcessCollector(prometheus.ProcessCollectorOpts{}))
+	m.registry.MustRegister(prometheus.NewGoCollector())
+	m.registry.MustRegister(prometheus.NewProcessCollector(prometheus.ProcessCollectorOpts{}))
+
+	return m
 }
 
-func GetRegistry() *prometheus.Registry {
-	return registry
+func (m *Metrics) Registry() *prometheus.Registry {
+	return m.registry
+}
+
+func metricPrefix(namespace, subsystem string) string {
+	if namespace == "" && subsystem == "" {
+		return ""
+	}
+	if namespace != "" && subsystem != "" {
+		return namespace + "_" + subsystem
+	}
+	if namespace != "" {
+		return namespace
+	}
+	return subsystem
+}
+
+func buildName(prefix, name string) string {
+	if prefix == "" {
+		return name
+	}
+	return prefix + "_" + name
 }

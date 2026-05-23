@@ -10,10 +10,10 @@ import (
 	"project/internal/metrics"
 )
 
-func PrometheusMiddleware() fiber.Handler {
+func PrometheusMiddleware(m *metrics.Metrics) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		metrics.HTTPRequestsInFlight.Inc()
-		defer metrics.HTTPRequestsInFlight.Dec()
+		m.HTTPRequestsInFlight.Inc()
+		defer m.HTTPRequestsInFlight.Dec()
 
 		start := time.Now()
 
@@ -23,25 +23,19 @@ func PrometheusMiddleware() fiber.Handler {
 
 		status := c.Response().StatusCode()
 		statusStr := strconv.Itoa(status)
-
 		method := c.Method()
 		path := c.Route().Path
 
-		metrics.HTTPRequestsTotal.WithLabelValues(method, path, statusStr).Inc()
-		metrics.HTTPRequestDuration.WithLabelValues(method, path, statusStr).Observe(duration)
+		m.HTTPRequestsTotal.WithLabelValues(method, path, statusStr).Inc()
+		m.HTTPRequestDuration.WithLabelValues(method, path, statusStr).Observe(duration)
 
 		return err
 	}
 }
 
-func PrometheusHandler() fiber.Handler {
+func PrometheusHandler(m *metrics.Metrics) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		registry := metrics.GetRegistry()
-		if registry == nil {
-			return c.Status(fiber.StatusInternalServerError).SendString("Prometheus metrics not initialized")
-		}
-
-		metricFamilies, err := registry.Gather()
+		metricFamilies, err := m.Registry().Gather()
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).SendString("Error gathering metrics: " + err.Error())
 		}
@@ -55,6 +49,6 @@ func PrometheusHandler() fiber.Handler {
 			}
 		}
 
-		return c.SendStatus(fiber.StatusOK)
+		return nil
 	}
 }

@@ -7,10 +7,16 @@ import (
 	"project/internal/metrics"
 )
 
-func initMetrics(cfg *config.Config) {
-	if cfg.Metrics.Enabled {
-		log.Println("Initializing Prometheus metrics...")
-		metrics.Init(cfg.Metrics.Namespace, cfg.Metrics.Subsystem)
-		log.Println("Prometheus metrics initialized")
+func initMetrics(cfg *config.Config) *metrics.Metrics {
+	if !cfg.Metrics.Enabled {
+		return nil
 	}
+
+	log.Println("Initializing Prometheus metrics...")
+	m := metrics.New(metrics.Config{
+		Namespace: cfg.Metrics.Namespace,
+		Subsystem: cfg.Metrics.Subsystem,
+	})
+	log.Println("Prometheus metrics initialized")
+	return m
 }

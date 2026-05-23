@@ -5,6 +5,7 @@ import (
 
 	"project/internal/config"
 	"project/internal/controller"
+	"project/internal/metrics"
 	"project/internal/middleware"
 	"project/internal/service"
 )
@@ -12,6 +13,7 @@ import (
 type Dependencies struct {
 	UserService *service.UserService
 	ItemService *service.ItemService
+	Metrics     *metrics.Metrics
 }
 
 func NewRouter(app *fiber.App, deps *Dependencies, cfg *config.Config) {
@@ -22,8 +24,8 @@ func NewRouter(app *fiber.App, deps *Dependencies, cfg *config.Config) {
 	registerUserRoutes(api, deps.UserService)
 	registerItemRoutes(api, deps.ItemService)
 
-	if cfg.Metrics.Enabled {
-		app.Use(middleware.PrometheusMiddleware())
-		registerMetricsRoutes(app, cfg)
+	if cfg.Metrics.Enabled && deps.Metrics != nil {
+		app.Use(middleware.PrometheusMiddleware(deps.Metrics))
+		registerMetricsRoutes(app, cfg, deps.Metrics)
 	}
 }

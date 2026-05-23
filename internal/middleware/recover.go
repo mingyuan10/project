@@ -9,15 +9,14 @@ import (
 	"project/internal/logger"
 )
 
-func Recover() fiber.Handler {
+func Recover(l *logger.Logger) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		ctx := c.Context()
 
 		defer func() {
 			if err := recover(); err != nil {
 				stack := debug.Stack()
-
-				logger.Panic(ctx, string(stack))
+				l.Panic(ctx, string(stack))
 				c.Status(http.StatusInternalServerError)
 			}
 		}()

@@ -7,10 +7,11 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"project/internal/config"
+	"project/internal/logger"
 	"project/internal/middleware"
 )
 
-func NewApp(cfg *config.Config) *fiber.App {
+func NewApp(cfg *config.Config, l *logger.Logger) *fiber.App {
 	app := fiber.New(fiber.Config{
 		AppName:          "API Server",
 		JSONEncoder:      sonic.Marshal,
@@ -24,7 +25,7 @@ func NewApp(cfg *config.Config) *fiber.App {
 
 	app.Use(middleware.CORSMiddleware())
 	app.Use(middleware.RequestID())
-	app.Use(middleware.Recover())
+	app.Use(middleware.Recover(l))
 
 	return app
 }

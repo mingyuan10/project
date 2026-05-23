@@ -13,13 +13,6 @@ import (
 	"project/internal/service"
 )
 
-type AppDependencies struct {
-	PgDB        *gorm.DB
-	SQLiteDB    *gorm.DB
-	UserService *service.UserService
-	ItemService *service.ItemService
-}
-
 func initDatabase(cfg *config.Config) (pgDB *gorm.DB, sqliteDB *gorm.DB, err error) {
 	if cfg.Use.IsPostgresEnabled() {
 		log.Println("Initializing PostgreSQL...")

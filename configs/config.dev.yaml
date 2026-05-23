@@ -81,7 +81,7 @@ log:
       max_age: 0                 # 0 表示不删除
 
 metrics:
-  enabled: false
+  enabled: true
   path: /metrics
   namespace: project
   subsystem: ""

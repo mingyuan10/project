@@ -8,7 +8,7 @@ import (
 	"project/internal/logger"
 )
 
-func initLog(cfg *config.LogConfig) error {
+func initLog(cfg *config.LogConfig) (*logger.Logger, error) {
 	logcfg := logger.LogConfig{
 		Dir:          cfg.Dir,
 		GlobalFormat: cfg.GlobalFormat,
@@ -26,14 +26,16 @@ func initLog(cfg *config.LogConfig) error {
 		})
 	}
 
-	err := logger.InitLog(logcfg)
+	l, err := logger.New(logcfg)
 	if err != nil {
-		return fmt.Errorf("init logger error: %w", err)
+		return nil, fmt.Errorf("init logger error: %w", err)
 	}
 
-	return nil
+	return l, nil
 }
 
-func syncLog() {
-	logger.Sync()
+func syncLog(l *logger.Logger) {
+	if l != nil {
+		l.Sync()
+	}
 }

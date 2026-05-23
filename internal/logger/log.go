@@ -18,14 +18,14 @@ const (
 	UserIDKey  string = "user_id"
 )
 
-var (
-	logger  *zap.Logger
+type Logger struct {
+	zap     *zap.Logger
 	baseDir string
-)
+}
 
-func InitLog(logcfg LogConfig) error {
+func New(cfg LogConfig) (*Logger, error) {
 	coreList := make([]zapcore.Core, 0, 4)
-	for _, levelCfg := range logcfg.Configs {
+	for _, levelCfg := range cfg.Configs {
 		var zapcoreLevel zapcore.Level
 		switch levelCfg.LevelName {
 		case "init":
@@ -38,29 +38,32 @@ func InitLog(logcfg LogConfig) error {
 			zapcoreLevel = zapcore.WarnLevel
 		}
 
-		core, err := newCore(logcfg.Dir, levelCfg, logcfg.GlobalFormat, zapcoreLevel)
+		core, err := newCore(cfg.Dir, levelCfg, cfg.GlobalFormat, zapcoreLevel)
 		if err != nil {
-			return fmt.Errorf("init_%s_core_err:%v", levelCfg.LevelName, err)
+			return nil, fmt.Errorf("init_%s_core_err:%v", levelCfg.LevelName, err)
 		}
 		coreList = append(coreList, core)
 	}
 
 	core := zapcore.NewTee(coreList...)
-	logger = zap.New(core)
+	l := &Logger{
+		zap: zap.New(core),
+	}
 
 	wd, err := os.Getwd()
 	if err != nil {
-		return fmt.Errorf("get_work_dir_err:%v", err)
+		return nil, fmt.Errorf("get_work_dir_err:%v", err)
 	}
-	baseDir = wd
+	l.baseDir = wd
 
-	return nil
+	return l, nil
 }
 
-func Sync() {
-	if logger != nil {
-		logger.Sync()
+func (l *Logger) Sync() error {
+	if l.zap != nil {
+		return l.zap.Sync()
 	}
+	return nil
 }
 
 func newCore(dir string, cfg LoggerConfig, globalFormat string, zapCoreLevel zapcore.Level) (zapcore.Core, error) {
@@ -69,39 +72,38 @@ func newCore(dir string, cfg LoggerConfig, globalFormat string, zapCoreLevel zap
 	if err != nil {
 		return nil, fmt.Errorf("init_info_core_err:%v", err)
 	}
-
 	return core, nil
 }
 
-func Info(ctx context.Context, args ...any) {
-	if logger == nil {
+func (l *Logger) Info(ctx context.Context, args ...any) {
+	if l.zap == nil {
 		return
 	}
-	logger.Info(BuildLogLine(ctx, args))
+	l.zap.Info(l.buildLogLine(ctx, args))
 }
 
-func Error(ctx context.Context, args ...any) {
-	if logger == nil {
+func (l *Logger) Error(ctx context.Context, args ...any) {
+	if l.zap == nil {
 		return
 	}
-	logger.Error(BuildLogLine(ctx, args))
+	l.zap.Error(l.buildLogLine(ctx, args))
 }
 
-func Panic(ctx context.Context, args ...any) {
-	if logger == nil {
+func (l *Logger) Panic(ctx context.Context, args ...any) {
+	if l.zap == nil {
 		return
 	}
-	logger.Warn(BuildLogLine(ctx, args))
+	l.zap.Warn(l.buildLogLine(ctx, args))
 }
 
-func Init(ctx context.Context, args ...any) {
-	if logger == nil {
+func (l *Logger) Init(ctx context.Context, args ...any) {
+	if l.zap == nil {
 		return
 	}
-	logger.Debug(BuildLogLine(ctx, args))
+	l.zap.Debug(l.buildLogLine(ctx, args))
 }
 
-func BuildLogLine(ctx context.Context, args ...any) string {
+func (l *Logger) buildLogLine(ctx context.Context, args ...any) string {
 	var sb strings.Builder
 
 	sb.Grow(128 + len(args)*10)
@@ -110,7 +112,7 @@ func BuildLogLine(ctx context.Context, args ...any) string {
 	if ok {
 		sb.WriteByte('[')
 
-		filePath, err := filepath.Rel(baseDir, file)
+		filePath, err := filepath.Rel(l.baseDir, file)
 		if err != nil {
 			sb.WriteString(file)
 		} else {

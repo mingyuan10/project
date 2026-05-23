@@ -61,12 +61,13 @@ func startServer() {
 		log.Fatalf("Error: %v", err)
 	}
 
-	app := bootstrap.NewApp(cfg)
+	app := bootstrap.NewApp(cfg, deps.Logger)
 
 	log.Println("Setting up routes...")
 	routerDeps := &router.Dependencies{
 		UserService: deps.UserService,
 		ItemService: deps.ItemService,
+		Metrics:     deps.Metrics,
 	}
 	router.NewRouter(app, routerDeps, cfg)
 
@@ -88,7 +89,7 @@ func startServer() {
 		log.Fatalf("Server forced to shutdown: %v", err)
 	}
 
-	bootstrap.Close(cfg)
+	bootstrap.Close(cfg, deps.Logger)
 
 	log.Println("Server exited")
 }
